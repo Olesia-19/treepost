@@ -45,7 +45,12 @@ export interface Track {
   only?: "motion" | "reduced";
   /** Value to hold when a motion track is off (reduced motion). */
   rest?: number;
+  /** Coordinate space of a y offset: stage px (default) or tree-box px. */
+  space?: "stage" | "tree";
 }
+
+/** CSS variable holding one px of each coordinate space. */
+export const spaceVar = (t: Track) => (t.space === "tree" ? "--t" : "--u");
 
 export const unitOf = (prop: TrackProp) =>
   prop === "y" ? "px" : prop === "rotation" ? "deg" : prop === "--lit" ? "%" : "";
@@ -75,6 +80,7 @@ function ornamentTracks(): Track[] {
           curve: (p) => back(t(p)),
           only: "motion",
           rest: 0,
+          space: "tree",
         },
         {
           target,
@@ -165,6 +171,7 @@ export const tracks: readonly Track[] = [
     curve: (p) => back(star(p)),
     only: "motion",
     rest: 0,
+    space: "tree",
   },
   { target: "star", prop: "opacity", from: 0, to: 1, curve: (p) => clamp(star(p) * 4) },
   {
@@ -207,7 +214,7 @@ export function initialStyle(
   for (const t of tracks) {
     if (t.target !== target || t.only === "reduced") continue;
     const v = Math.round(valueAt(t, 0) * 1000) / 1000;
-    if (t.prop === "y") transform.unshift(`translateY(${v}px)`);
+    if (t.prop === "y") transform.unshift(`translateY(calc(var(${spaceVar(t)}) * ${v}))`);
     else if (t.prop === "rotation") transform.push(`rotate(${v}deg)`);
     else if (t.prop === "opacity") style.opacity = v;
     else style[t.prop] = `${v}%`;

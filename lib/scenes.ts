@@ -193,13 +193,16 @@ export const cta = {
 
 export const scrollHint = "Scroll to dress the tree";
 
+/** A length of `n` stage px (--u is one stage px, set on the stage). */
+export const u = (n: number) => `calc(var(--u) * ${n})`;
+
 /** Sky background for a scene: dark text-side gradient, glow, halo, base colour. */
 export function skyBackground(scene: Scene): string {
-  const at = `at calc(var(--bleed-x) + ${glowCentre.x}px) calc(var(--bleed-y) + ${glowCentre.y}px)`;
+  const at = `at calc(var(--bleed-x) + ${u(glowCentre.x)}) calc(var(--bleed-y) + ${u(glowCentre.y)})`;
   return [
     "linear-gradient(105deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%)",
-    `radial-gradient(420px 400px ${at}, ${scene.glow}, transparent)`,
-    `radial-gradient(760px 660px ${at}, ${scene.halo} 26%, transparent 100%)`,
+    `radial-gradient(${u(420)} ${u(400)} ${at}, ${scene.glow}, transparent)`,
+    `radial-gradient(${u(760)} ${u(660)} ${at}, ${scene.halo} 26%, transparent 100%)`,
     scene.background,
   ].join(", ");
 }

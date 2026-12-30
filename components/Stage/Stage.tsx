@@ -18,6 +18,7 @@ import {
   treeFront,
   type ImageName,
   type Ornament,
+  u,
 } from "@/lib/scenes";
 import { initialStyle, transitions } from "@/lib/storyMotion";
 
@@ -48,12 +49,43 @@ const images: Record<ImageName, StaticImageData> = {
   "snow-ground.webp": snowGroundImage,
 };
 
-/** `sizes` for an image that is `width` stage px wide (the stage spans the viewport). */
+/** Quality for the tree and everything hung on it (allowed in next.config). */
+const SHARP = 90;
+
+/**
+ * `sizes` for an image that is `width` stage px wide. One stage px is
+ * min(100vw / 1440, 100vh / 810), so the image renders at exactly this width.
+ */
 function sizesFor(width: number): string {
-  return `${Math.ceil((width / stage.width) * 100)}vw`;
+  const pct = (n: number) => Math.ceil(n * 100) / 100;
+  return `min(${pct((width / stage.width) * 100)}vw, ${pct((width / stage.height) * 100)}vh)`;
+}
+
+/**
+ * `sizes` for the tree layers (bare, lights, front). Below 2x, this claims a
+ * width 1.3 times larger than the tree is drawn, so the browser fetches a wider
+ * file. A file only slightly wider than the tree (640px for 617px) is shrunk by
+ * a few percent, which visibly blurs the needles; a 1.3x file stays crisp.
+ * At 2x and above the real width already gets the full source file, so that
+ * delivery is unchanged.
+ */
+function treeSizesFor(width: number): string {
+  return `(max-resolution: 1.99dppx) ${sizesFor(width * 1.3)}, ${sizesFor(width)}`;
 }
 
 const scale = (n: number) => n * tree.scale;
+
+/** A length of `n` tree-box px (--t is set on the tree box). */
+const t = (n: number) => `calc(var(--t) * ${n})`;
+
+// The tree box is laid out at its scaled size rather than with scale(), so the
+// tree is drawn at full resolution. Same box as scale(1.05) about its bottom centre.
+const treeBox = {
+  left: tree.left - (scale(tree.width) - tree.width) / 2,
+  top: tree.top + tree.height - scale(tree.height),
+  width: scale(tree.width),
+  height: scale(tree.height),
+};
 
 /** Props that put an element under a motion track, in its first-frame state. */
 function anim(target: string, baseTransform?: string) {
@@ -71,7 +103,7 @@ export default function Stage() {
       className={styles.story}
       style={{ height: `calc(100dvh + ${transitions * scrollPxPerScene}px)` }}
     >
-      <div className={styles.viewport}>
+      <div className={styles.viewport} data-viewport>
         <div className={styles.stage}>
           {/* 1. Skies, cross-faded with opacity only. */}
           {scenes.map((s, n) => {
@@ -90,7 +122,7 @@ export default function Stage() {
           <div className={styles.burst} {...anim("burst")} />
 
           {/* 3. Brush strokes, slowly rotating with scroll. */}
-          <div className={`${styles.bleed} ${styles.brush}`} {...anim("brush", "scale(1.12)")}>
+          <div className={styles.brush} {...anim("brush")}>
             <Image
               src={brushStrokes}
               alt=""
@@ -105,7 +137,7 @@ export default function Stage() {
           {/* 4. Snow ground. */}
           <div
             className={styles.ground}
-            style={{ top: snowGround.top, height: snowGround.height }}
+            style={{ top: u(snowGround.top), height: u(snowGround.height) }}
           >
             <Image
               src={snowGroundImage}
@@ -121,27 +153,30 @@ export default function Stage() {
           {/* 5. Tree box. */}
           <div
             className={styles.tree}
-            style={{
-              left: tree.left,
-              top: tree.top,
-              width: tree.width,
-              height: tree.height,
-              transform: `scale(${tree.scale})`,
-              transformOrigin: tree.origin,
-            }}
+            style={
+              {
+                "--t": `calc(var(--u) * ${tree.scale})`,
+                left: u(treeBox.left),
+                top: u(treeBox.top),
+                width: u(treeBox.width),
+                height: u(treeBox.height),
+              } as CSSProperties
+            }
           >
             <Image
               src={treeBare}
               alt="Christmas tree"
+              quality={SHARP}
               className={styles.fill}
-              sizes={sizesFor(scale(tree.width))}
+              sizes={treeSizesFor(scale(tree.width))}
               preload
             />
             <Image
               src={treeLights}
               alt=""
+              quality={SHARP}
               className={`${styles.fill} ${styles.lights}`}
-              sizes={sizesFor(scale(tree.width))}
+              sizes={treeSizesFor(scale(tree.width))}
               {...anim("lights")}
             />
             {baubles.map((o, i) => (
@@ -153,27 +188,29 @@ export default function Stage() {
             <Image
               src={starImage}
               alt=""
+              quality={SHARP}
               className={styles.star}
               sizes={sizesFor(scale(star.width))}
               data-anim="star"
               style={{
-                left: star.left,
-                top: star.top,
-                width: star.width,
+                left: t(star.left),
+                top: t(star.top),
+                width: t(star.width),
                 ...initialStyle("star"),
               }}
             />
             <Image
               src={treeFrontImage}
               alt=""
+              quality={SHARP}
               className={styles.layer}
-              sizes={sizesFor(scale(treeFront.width))}
+              sizes={treeSizesFor(scale(treeFront.width))}
               data-anim="front"
               style={{
-                left: treeFront.left,
-                top: treeFront.top,
-                width: treeFront.width,
-                height: treeFront.height,
+                left: t(treeFront.left),
+                top: t(treeFront.top),
+                width: t(treeFront.width),
+                height: t(treeFront.height),
                 ...initialStyle("front"),
               }}
             />
@@ -183,14 +220,15 @@ export default function Stage() {
           <Image
             src={giftsImage}
             alt=""
+            quality={SHARP}
             className={styles.layer}
             sizes={sizesFor(gifts.width)}
             data-anim="gifts"
             style={{
-              left: gifts.left,
-              top: gifts.top,
-              width: gifts.width,
-              height: gifts.height,
+              left: u(gifts.left),
+              top: u(gifts.top),
+              width: u(gifts.width),
+              height: u(gifts.height),
               ...initialStyle("gifts"),
             }}
           />
@@ -275,13 +313,14 @@ function OrnamentImage({ ornament, target }: { ornament: Ornament; target: strin
     <Image
       src={images[ornament.image]}
       alt=""
+      quality={SHARP}
       className={styles.ornament}
       sizes={sizesFor(scale(ornament.width))}
       data-anim={target}
       style={{
-        left: ornament.left,
-        top: ornament.top,
-        width: ornament.width,
+        left: t(ornament.left),
+        top: t(ornament.top),
+        width: t(ornament.width),
         ...initialStyle(target),
       }}
     />

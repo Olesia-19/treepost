@@ -5,12 +5,13 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
-import { scrollPxPerScene } from "@/lib/scenes";
+import { scrollPxPerScene, stage, tree } from "@/lib/scenes";
 import {
   sceneIndexAt,
   storyProgress,
   tracks,
   transitions,
+  type Track,
   unitOf,
   valueAt,
 } from "@/lib/storyMotion";
@@ -36,6 +37,12 @@ export default function ScrollStory({ className, style, children }: ScrollStoryP
     () => {
       const el = root.current;
       if (!el) return;
+
+      // One stage px in CSS px, matching --u: the viewport is the size container.
+      const viewport = el.querySelector<HTMLElement>("[data-viewport]") ?? el;
+      const stagePx = () =>
+        Math.min(viewport.clientWidth / stage.width, viewport.clientHeight / stage.height);
+      const pxPer = (t: Track) => (t.space === "tree" ? stagePx() * tree.scale : stagePx());
 
       const dots = Array.from(
         el.querySelectorAll<HTMLButtonElement>("[data-scene-dot]"),
@@ -65,12 +72,20 @@ export default function ScrollStory({ className, style, children }: ScrollStoryP
           reduce = Boolean(ctx.conditions?.reduce);
 
           const tl = gsap.timeline({
-            defaults: { duration: transitions },
+            // 2D transforms only: force3D would keep every animated element on
+            // its own GPU layer, rasterised once and then scaled.
+            defaults: { duration: transitions, force3D: false },
             scrollTrigger: {
               trigger: el,
               start: "top top",
               end: () => `+=${transitions * scrollPxPerScene}`,
               scrub: reduce ? true : 0.4,
+              // Offsets are in stage px; re-measure them after a resize.
+              invalidateOnRefresh: true,
+              // A refresh re-renders the timeline at 0 (firing onUpdate) and
+              // then restores it silently, so sync the scene from the scroll.
+              onRefresh: (self) =>
+                showScene(sceneIndexAt(storyProgress(self.progress * transitions))),
             },
             onUpdate: () =>
               showScene(sceneIndexAt(storyProgress(tl.progress() * transitions))),
@@ -95,11 +110,13 @@ export default function ScrollStory({ className, style, children }: ScrollStoryP
             // fading in and out) gets a nominal span of 1.
             const v0 = valueAt(t, 0);
             const span = valueAt(t, transitions) - v0 || 1;
+            const at = (v: number) =>
+              t.prop === "y" ? () => v * pxPer(t) : `${v}${unit}`;
             tl.fromTo(
               targets,
-              { [t.prop]: `${v0}${unit}` },
+              { [t.prop]: at(v0) },
               {
-                [t.prop]: `${v0 + span}${unit}`,
+                [t.prop]: at(v0 + span),
                 ease: (x: number) =>
                   (valueAt(t, storyProgress(x * transitions)) - v0) / span,
               },

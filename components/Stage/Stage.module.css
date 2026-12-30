@@ -1,12 +1,14 @@
 /*
- * The 1440x810 stage is scaled to fit the viewport ("contain"), so the tree is
- * never cropped. Background layers bleed past the stage to cover the viewport.
+ * The 1440x810 stage fits the viewport ("contain"), so the tree is never
+ * cropped. Background layers bleed past the stage to cover the viewport.
  *
- * --s        stage scale, a unitless number: min(width / 1440, height / 810).
- *            tan(atan2(a, b)) turns a ratio of two lengths into a number.
- * --bw, --bh viewport size in stage px.
- * --bleed-x  stage px between the stage and the viewport on each side.
- * --bleed-y  stage px between the stage and the viewport top (stage sits at the bottom).
+ * Everything is laid out at its real size, with no scale() transform: a scaled
+ * image is decoded at its layout size and then stretched, which blurs it.
+ *
+ * --u        one stage px: min(width / 1440, height / 810).
+ * --t        one tree-box px: --u times the tree's 1.05 scale.
+ * --bleed-x  space between the stage and the viewport on each side.
+ * --bleed-y  space between the stage and the viewport top (stage sits at the bottom).
  *
  * cq units resolve against .viewport, the size container.
  */
@@ -30,29 +32,25 @@
 }
 
 .stage {
-  --s: min(tan(atan2(100cqw, 1440px)), tan(atan2(100cqh, 810px)));
-  --bw: calc(100cqw / var(--s));
-  --bh: calc(100cqh / var(--s));
-  --bleed-x: calc((var(--bw) - 1440px) / 2);
-  --bleed-y: calc(var(--bh) - 810px);
+  --u: min(calc(100cqw / 1440), calc(100cqh / 810));
+  --bleed-x: calc((100cqw - var(--u) * 1440) / 2);
+  --bleed-y: calc(100cqh - var(--u) * 810);
 
   position: absolute;
   left: 50%;
   bottom: 0;
-  width: 1440px;
-  height: 810px;
-  margin-left: -720px;
-  transform: scale(var(--s));
-  transform-origin: 50% 100%;
+  width: calc(var(--u) * 1440);
+  height: calc(var(--u) * 810);
+  margin-left: calc(var(--u) * -720);
 }
 
-/* Covers the whole viewport, in stage coordinates. 1px extra hides rounding gaps. */
+/* Covers the whole viewport. 1px extra on each side hides rounding gaps. */
 .bleed {
   position: absolute;
   left: calc(-1 * var(--bleed-x) - 1px);
   top: calc(-1 * var(--bleed-y) - 1px);
-  width: calc(var(--bw) + 2px);
-  height: calc(var(--bh) + 2px);
+  width: calc(100cqw + 2px);
+  height: calc(100cqh + 2px);
 }
 
 .cover {
@@ -67,10 +65,10 @@
 /* 2. Light burst behind the star */
 .burst {
   position: absolute;
-  left: 680px;
-  top: -210px;
-  width: 660px;
-  height: 620px;
+  left: calc(var(--u) * 680);
+  top: calc(var(--u) * -210);
+  width: calc(var(--u) * 660);
+  height: calc(var(--u) * 620);
   background: radial-gradient(
     closest-side,
     rgba(255, 226, 150, 0.75),
@@ -78,16 +76,21 @@
   );
 }
 
-/* 3. Brush strokes (transform is set inline and animated) */
+/* 3. Brush strokes: 1.12 times the bleed box, so the edges never show while it
+   rotates. Sized in layout rather than with scale(). Rotation is animated. */
 .brush {
-  will-change: transform;
+  position: absolute;
+  left: calc(-1 * var(--bleed-x) - 1px - (100cqw + 2px) * 0.06);
+  top: calc(-1 * var(--bleed-y) - 1px - (100cqh + 2px) * 0.06);
+  width: calc((100cqw + 2px) * 1.12);
+  height: calc((100cqh + 2px) * 1.12);
 }
 
 /* 4. Snow ground: as wide as the viewport, top edge fixed so the snow line stays put. */
 .ground {
   position: absolute;
   left: calc(-1 * var(--bleed-x) - 1px);
-  width: calc(var(--bw) + 2px);
+  width: calc(100cqw + 2px);
 }
 
 /* 5. Tree box and its layers */
@@ -117,11 +120,11 @@
 
 .ornament {
   transform-origin: 50% 0;
-  filter: drop-shadow(1px 5px 4px rgba(8, 16, 8, 0.55));
+  filter: drop-shadow(calc(var(--t) * 1) calc(var(--t) * 5) calc(var(--t) * 4) rgba(8, 16, 8, 0.55));
 }
 
 .star {
-  filter: drop-shadow(0 0 18px rgba(255, 200, 100, 0.75));
+  filter: drop-shadow(0 0 calc(var(--t) * 18) rgba(255, 200, 100, 0.75));
 }
 
 /* 7. Snowflakes, faint behind the text */
@@ -130,13 +133,13 @@
   pointer-events: none;
   -webkit-mask: linear-gradient(
     90deg,
-    rgba(0, 0, 0, 0.25) calc(var(--bleed-x) + 547px),
-    #000 calc(var(--bleed-x) + 749px)
+    rgba(0, 0, 0, 0.25) calc(var(--bleed-x) + calc(var(--u) * 547)),
+    #000 calc(var(--bleed-x) + calc(var(--u) * 749))
   );
   mask: linear-gradient(
     90deg,
-    rgba(0, 0, 0, 0.25) calc(var(--bleed-x) + 547px),
-    #000 calc(var(--bleed-x) + 749px)
+    rgba(0, 0, 0, 0.25) calc(var(--bleed-x) + calc(var(--u) * 547)),
+    #000 calc(var(--bleed-x) + calc(var(--u) * 749))
   );
 }
 
@@ -146,14 +149,13 @@
  * The column moves down by exactly one copy per cycle.
  */
 .snowfall {
-  --copy-h: max(calc((var(--bw) + 2px) * 0.5625), calc(var(--bh) + 2px));
+  --copy-h: max(calc((100cqw + 2px) * 0.5625), calc(100cqh + 2px));
   position: absolute;
   left: 0;
   top: 0;
   width: 100%;
   height: calc(2 * var(--copy-h));
   animation: snowfall 26s linear infinite;
-  will-change: transform;
 }
 
 .snowCopy {
@@ -179,63 +181,62 @@
 /* 8. Text, button, dots */
 .text {
   position: absolute;
-  left: 76px;
-  top: 140px;
-  width: 660px;
+  left: calc(var(--u) * 76);
+  top: calc(var(--u) * 140);
+  width: calc(var(--u) * 660);
   pointer-events: none;
-  will-change: transform, opacity;
 }
 
 .headline {
   margin: 0;
   font-family: var(--font-display), Georgia, serif;
   font-weight: 400;
-  font-size: 138px;
+  font-size: calc(var(--u) * 138);
   line-height: 0.96;
   white-space: nowrap;
 }
 
 .caption {
-  margin: 24px 0 0;
-  width: 560px;
-  font-size: 34px;
+  margin: calc(var(--u) * 24) 0 0;
+  width: calc(var(--u) * 560);
+  font-size: calc(var(--u) * 34);
   line-height: 1.2;
 }
 
 .priceRow {
   display: flex;
   align-items: center;
-  gap: 24px;
-  margin-top: 26px;
+  gap: calc(var(--u) * 24);
+  margin-top: calc(var(--u) * 26);
 }
 
 .price {
   margin: 0;
   font-family: var(--font-display), Georgia, serif;
   font-weight: 400;
-  font-size: 92px;
+  font-size: calc(var(--u) * 92);
   line-height: 1;
 }
 
 .priceNote {
   margin: 0;
-  width: 330px;
-  font-size: 22px;
+  width: calc(var(--u) * 330);
+  font-size: calc(var(--u) * 22);
   line-height: 1.3;
 }
 
 .button {
   position: absolute;
-  left: 76px;
-  bottom: 44px;
-  height: 60px;
-  padding: 0 32px;
-  border-radius: 4px;
+  left: calc(var(--u) * 76);
+  bottom: calc(var(--u) * 44);
+  height: calc(var(--u) * 60);
+  padding: 0 calc(var(--u) * 32);
+  border-radius: calc(var(--u) * 4);
   display: flex;
   align-items: center;
   background: #8e1b2c;
   color: #fff3dc;
-  font-size: 25px;
+  font-size: calc(var(--u) * 25);
   text-decoration: none;
 }
 
@@ -260,10 +261,10 @@
 
 .hint {
   position: absolute;
-  left: 318px;
-  bottom: 60px;
+  left: calc(var(--u) * 318);
+  bottom: calc(var(--u) * 60);
   margin: 0;
-  font-size: 22px;
+  font-size: calc(var(--u) * 22);
   line-height: normal;
   color: #2b2a33;
 }
@@ -271,7 +272,7 @@
 /* At the viewport's right edge, centred on the stage. */
 .dots {
   position: absolute;
-  right: calc(14px - var(--bleed-x));
+  right: calc(calc(var(--u) * 14) - var(--bleed-x));
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -279,8 +280,8 @@
 }
 
 .dotButton {
-  width: 44px;
-  height: 44px;
+  width: calc(var(--u) * 44);
+  height: calc(var(--u) * 44);
   padding: 0;
   border: 0;
   background: transparent;
@@ -296,9 +297,9 @@
 }
 
 .dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 6px;
+  width: calc(var(--u) * 12);
+  height: calc(var(--u) * 12);
+  border-radius: calc(var(--u) * 6);
   background: #fff3dc;
   opacity: 0.55;
   transition:
