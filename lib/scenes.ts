@@ -20,7 +20,7 @@ export interface Scene {
   headline: readonly string[];
   /** The same words in two lines, for the phone layout (docs/MOBILE.md). */
   phoneHeadline: readonly [string, string];
-  /** Phone headline size in phone stage px, when not the default 53. */
+  /** Phone headline size in phone stage px, when not the default 56. */
   phoneHeadlineSize?: number;
   caption: string;
   /** Sky base colour. */
@@ -74,8 +74,8 @@ export const tree = {
 export const phone = {
   media: "(orientation: portrait) and (max-width: 1024px)",
   stage: { width: 390, height: 844 },
-  treeScale: 0.66,
-  /** Gifts in tree-box px, before the 0.66 scale. */
+  treeScale: 0.7,
+  /** Gifts in tree-box px, before the tree's scale. */
   gifts: { left: 40, top: 542, width: 508, height: 173 },
   /** snow-ground-mobile.webp in stage px; it widens to cover wider screens. */
   ground: { width: 430, height: 300 },
@@ -113,7 +113,7 @@ export const scenes: readonly Scene[] = [
     id: 4,
     headline: ["Then add", "something", "sweet"],
     phoneHeadline: ["Then add", "something sweet"],
-    phoneHeadlineSize: 39,
+    phoneHeadlineSize: 41,
     caption: "Velvet bows and gingerbread men",
     background: "#6E3A1C",
     halo: "#C67F3E",
@@ -202,6 +202,37 @@ export const colors = {
 } as const;
 
 export const scrollPxPerScene = 800;
+
+/**
+ * Phone playback (docs/MOBILE.md): each swipe chooses a scene and the story
+ * plays to it at its own pace. Seconds for each transition going forward,
+ * named by what it adds; going back takes `backFactor` as long.
+ */
+export const phoneSceneSeconds = {
+  lights: 1.4,
+  baubles: 2,
+  sweets: 2.2,
+  star: 1.5,
+  gifts: 1.5,
+  /** Going back, as a share of the forward time. */
+  backFactor: 0.5,
+  /** A new target before the last one is reached: the rest plays this much faster. */
+  catchUpFactor: 0.6,
+  /** Reduced motion: every change is a short cross-fade of this length. */
+  reduced: 0.4,
+  /** Headline cross-fade: the old text fades out, then the new one fades in. */
+  textOut: 0.2,
+  textIn: 0.3,
+} as const;
+
+/** Forward seconds of each transition, in order (scene 1 to 2 first). */
+export const phoneTransitionSeconds = [
+  phoneSceneSeconds.lights,
+  phoneSceneSeconds.baubles,
+  phoneSceneSeconds.sweets,
+  phoneSceneSeconds.star,
+  phoneSceneSeconds.gifts,
+] as const;
 
 const amount = "€150";
 const deliveredBy = "delivered by 20\u00a0December";

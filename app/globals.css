@@ -15,3 +15,20 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+
+/*
+ * Phones (docs/MOBILE.md): one swipe moves one scene. The story places a snap
+ * point at each scene. Anything after the story goes inside one
+ * [data-after-story] element: it is one more snap point, and when it is taller
+ * than the screen it scrolls freely inside. Keep the media query in step with
+ * `phone.media` in lib/scenes.ts.
+ */
+@media (orientation: portrait) and (max-width: 1024px) {
+  html {
+    scroll-snap-type: y mandatory;
+  }
+
+  [data-after-story] {
+    scroll-snap-align: start;
+  }
+}

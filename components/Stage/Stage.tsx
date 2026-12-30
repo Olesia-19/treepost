@@ -344,6 +344,16 @@ export default function Stage() {
           </nav>
         </div>
       </div>
+
+      {/* Phones: one snap point per scene, where that scene is at rest. */}
+      {scenes.map((s, n) => (
+        <div
+          key={s.id}
+          aria-hidden
+          className={styles.snap}
+          style={{ top: `${n * scrollPxPerScene}px` }}
+        />
+      ))}
     </ScrollStory>
   );
 }

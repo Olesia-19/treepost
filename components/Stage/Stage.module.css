@@ -424,6 +424,15 @@
   }
 }
 
+/* Snap points, one per scene at its rest position: used on phones only. */
+.snap {
+  position: absolute;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
 /*
  * Phone layout (docs/MOBILE.md): the same scenes on a 390x844 stage.
  * Landscape phones and anything wider than 1024px keep the desktop layout.
@@ -437,30 +446,42 @@
     --u: min(calc(100cqw / 390), calc(var(--svh) / 844));
     --bleed-x: calc((100cqw - var(--u) * 390) / 2);
     --bleed-y: calc(var(--svh) - var(--u) * 844);
-    /* One tree-box px: the tree is scaled to 0.66. */
-    --tp: calc(var(--u) * 0.66);
+    /* One tree-box px: the tree is scaled to 0.70. */
+    --tp: calc(var(--u) * 0.7);
 
     --sky-shade: linear-gradient(rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0) 40%);
-    --glow-at: calc(var(--bleed-x) + var(--u) * 195) calc(var(--bleed-y) + var(--u) * 520);
-    --glow-size: calc(var(--u) * 260) calc(var(--u) * 260);
-    --halo-size: calc(var(--u) * 440) calc(var(--u) * 440);
+    /* Centred behind the tree; they scale with it about the trunk foot. */
+    --glow-at: calc(var(--bleed-x) + var(--u) * 195) calc(var(--bleed-y) + var(--u) * 517);
+    --glow-size: calc(var(--u) * 276) calc(var(--u) * 276);
+    --halo-size: calc(var(--u) * 466) calc(var(--u) * 466);
 
-    /* Button: 24px side margins, at most 420px wide, 28px above the bottom. */
+    /* Button: 24px side margins, at most 420px wide, 28px above the bottom.
+       The line above it (hint / price note) keeps 8px clear of the gifts:
+       --line-room is the highest its bottom may sit, from the stage bottom
+       (the gifts end at 712 + 13.83 tree px). Where the minimum sizes leave
+       too little room (360x640), the gap under the line shrinks to 6px and
+       then the button moves down, never closer than 12px to the bottom. */
     --button-w: min(calc(100cqw - 48px), 420px);
     --button-h: max(44px, calc(var(--u) * 56));
-    --button-bottom: calc(var(--u) * 28 + env(safe-area-inset-bottom, 0px));
+    --line-h: calc(max(16px, calc(var(--u) * 17)) * 1.15);
+    --line-room: calc(var(--u) * 132 - var(--tp) * 13.83 - 8px - var(--line-h));
+    --button-bottom: calc(
+      min(calc(var(--u) * 28), max(12px, calc(var(--line-room) - 6px - var(--button-h)))) +
+        env(safe-area-inset-bottom, 0px)
+    );
+    --line-gap: max(6px, min(calc(var(--u) * 12), calc(var(--line-room) - var(--button-bottom) - var(--button-h))));
 
     width: calc(var(--u) * 390);
     height: calc(var(--u) * 844);
     margin-left: calc(var(--u) * -195);
   }
 
-  /* Centred on the star at (195, 283). */
+  /* Centred on the star at (195, 266). */
   .burst {
-    left: calc(var(--u) * -23);
-    top: calc(var(--u) * 78);
-    width: calc(var(--u) * 436);
-    height: calc(var(--u) * 409);
+    left: calc(var(--u) * -36);
+    top: calc(var(--u) * 49);
+    width: calc(var(--u) * 462);
+    height: calc(var(--u) * 434);
   }
 
   /* The image is fitted by height (the box is portrait); move it so the
@@ -470,7 +491,7 @@
   }
 
   /*
-   * 430x300 at left -20, top 600 on a 390-wide screen. Wider screens widen it
+   * 430x300 at left -20, top 608 on a 390-wide screen. Wider screens widen it
    * to cover the screen, at the same aspect ratio, keeping its painted
    * shadow (35% down) under the foot of the trunk.
    */
@@ -478,16 +499,16 @@
     --gw: max(calc(var(--u) * 430), calc(100cqw + 2px));
     --fill-img-h: calc(var(--gw) * 300 / 430);
     left: calc(var(--u) * 195 - var(--gw) / 2);
-    top: calc(var(--u) * 705 - var(--gw) * 0.35 * 300 / 430);
+    top: calc(var(--u) * 713 - var(--gw) * 0.35 * 300 / 430);
     width: var(--gw);
     height: calc(var(--gw) * 300 / 430);
   }
 
-  /* The 588x730 box scaled to 0.66, centred, foot of the trunk (box y 701) at 704. */
+  /* The 588x730 box scaled to 0.70, centred, foot of the trunk (box y 701) at 712. */
   .tree {
     --t: var(--tp);
     left: calc(var(--u) * 195 - var(--tp) * 294);
-    top: calc(var(--u) * 704 - var(--tp) * 701.17);
+    top: calc(var(--u) * 712 - var(--tp) * 701.17);
     width: calc(var(--tp) * 588);
     height: calc(var(--tp) * 730);
   }
@@ -495,7 +516,7 @@
   /* Inside the tree box at 40, 542, 508x173 (box px). */
   .gifts {
     left: calc(var(--u) * 195 + var(--tp) * (40 - 294));
-    top: calc(var(--u) * 704 + var(--tp) * (542 - 701.17));
+    top: calc(var(--u) * 712 + var(--tp) * (542 - 701.17));
     width: calc(var(--tp) * 508);
     height: calc(var(--tp) * 173);
   }
@@ -514,7 +535,7 @@
   /* Text spans the screen and is centred. */
   .text {
     left: calc(-1 * var(--bleed-x));
-    top: calc(var(--u) * 54);
+    top: calc(var(--u) * 42);
     width: 100cqw;
     padding: 0 16px;
     text-align: center;
@@ -522,7 +543,7 @@
 
   /* A soft shadow keeps the headline readable while ornaments fall behind it. */
   .headline {
-    font-size: calc(var(--u) * var(--phone-size, 53));
+    font-size: calc(var(--u) * var(--phone-size, 56));
     line-height: 0.97;
     text-shadow: 0 0 calc(var(--u) * 16) rgba(0, 0, 0, 0.22);
   }
@@ -535,10 +556,13 @@
     display: revert;
   }
 
+  /* Line height 1.1 keeps 20px between the caption and the star even where
+     the caption is held at 16px (360x640). */
   .caption {
     margin-top: calc(var(--u) * 10);
     width: auto;
     font-size: max(16px, calc(var(--u) * 20));
+    line-height: 1.1;
     text-shadow: 0 0 calc(var(--u) * 12) rgba(0, 0, 0, 0.22);
   }
 
@@ -562,9 +586,9 @@
   .note {
     position: absolute;
     margin: 0;
-    line-height: normal;
+    line-height: 1.15;
     left: calc(-1 * var(--bleed-x));
-    bottom: calc(var(--button-bottom) + var(--button-h) + var(--u) * 12);
+    bottom: calc(var(--button-bottom) + var(--button-h) + var(--line-gap));
     width: 100cqw;
     padding: 0 16px;
     font-size: max(16px, calc(var(--u) * 17));
@@ -574,5 +598,10 @@
 
   .note {
     display: block;
+  }
+
+  .snap {
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
   }
 }

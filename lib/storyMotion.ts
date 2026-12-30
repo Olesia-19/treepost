@@ -52,6 +52,12 @@ export interface Track {
    * desktop), so it starts above the visible screen on phones too.
    */
   lift?: boolean;
+  /**
+   * Text (headlines, hint, price note): in the timeline only where it is
+   * scrubbed (desktop). On phones the text cross-fades on its own when the
+   * target scene changes, so the new headline shows at once.
+   */
+  text?: boolean;
 }
 
 /** CSS variable holding one px of each coordinate space. */
@@ -127,6 +133,7 @@ function sceneTracks(): Track[] {
         from: 0,
         to: 1,
         curve: (p) => smooth(clamp(1 - Math.abs(p - n) * 1.9)),
+        text: true,
       },
       {
         target: `text-${n}`,
@@ -136,6 +143,7 @@ function sceneTracks(): Track[] {
         curve: (p) => p / transitions,
         only: "motion",
         rest: 0,
+        text: true,
       },
     );
   });
@@ -208,7 +216,14 @@ export const tracks: readonly Track[] = [
     rest: 0,
   },
   { target: "gifts", prop: "opacity", from: 0, to: 1, curve: (p) => smooth(gift(p)) },
-  { target: "hint", prop: "opacity", from: 0, to: 1, curve: (p) => clamp(1 - p * 5) },
+  {
+    target: "hint",
+    prop: "opacity",
+    from: 0,
+    to: 1,
+    curve: (p) => clamp(1 - p * 5),
+    text: true,
+  },
   // Phone layout only: the price line above the button, the hint's mirror image.
   {
     target: "note",
@@ -216,6 +231,7 @@ export const tracks: readonly Track[] = [
     from: 0,
     to: 1,
     curve: (p) => clamp((p - transitions + 0.2) * 5),
+    text: true,
   },
 ];
 
