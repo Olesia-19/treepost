@@ -16,8 +16,12 @@ export type SceneId = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface Scene {
   id: SceneId;
-  /** Headline lines, rendered with a line break between each. */
+  /** Headline lines on desktop, rendered with a line break between each. */
   headline: readonly string[];
+  /** The same words in two lines, for the phone layout (docs/MOBILE.md). */
+  phoneHeadline: readonly [string, string];
+  /** Phone headline size in phone stage px, when not the default 53. */
+  phoneHeadlineSize?: number;
   caption: string;
   /** Sky base colour. */
   background: string;
@@ -62,13 +66,26 @@ export const tree = {
   origin: "50% 100%",
 } as const;
 
-/** Centre of the sky halo and glow, behind the tree. */
-export const glowCentre = { x: 1010, y: 480 } as const;
+/**
+ * Phone layout (docs/MOBILE.md): portrait screens up to 1024px wide, on a
+ * 390x844 stage. Stage.module.css lays it out; these numbers give the images
+ * their `sizes` and must match it.
+ */
+export const phone = {
+  media: "(orientation: portrait) and (max-width: 1024px)",
+  stage: { width: 390, height: 844 },
+  treeScale: 0.66,
+  /** Gifts in tree-box px, before the 0.66 scale. */
+  gifts: { left: 40, top: 542, width: 508, height: 173 },
+  /** snow-ground-mobile.webp in stage px; it widens to cover wider screens. */
+  ground: { width: 430, height: 300 },
+} as const;
 
 export const scenes: readonly Scene[] = [
   {
     id: 1,
     headline: ["Fresh", "from the", "forest"],
+    phoneHeadline: ["Fresh from", "the forest"],
     caption: "A real tree, ready to dress up",
     background: "#2C6473",
     halo: "#BA7078",
@@ -77,6 +94,7 @@ export const scenes: readonly Scene[] = [
   {
     id: 2,
     headline: ["Let there", "be light"],
+    phoneHeadline: ["Let there", "be light"],
     caption: "Warm gold lights, no tangles",
     background: "#14283F",
     halo: "#7C5560",
@@ -85,6 +103,7 @@ export const scenes: readonly Scene[] = [
   {
     id: 3,
     headline: ["Hang the", "red &", "gold"],
+    phoneHeadline: ["Hang the", "red & gold"],
     caption: "Glass baubles in berry and gold",
     background: "#6B1830",
     halo: "#C04A45",
@@ -93,6 +112,8 @@ export const scenes: readonly Scene[] = [
   {
     id: 4,
     headline: ["Then add", "something", "sweet"],
+    phoneHeadline: ["Then add", "something sweet"],
+    phoneHeadlineSize: 39,
     caption: "Velvet bows and gingerbread men",
     background: "#6E3A1C",
     halo: "#C67F3E",
@@ -101,6 +122,7 @@ export const scenes: readonly Scene[] = [
   {
     id: 5,
     headline: ["Reach", "for the", "star"],
+    phoneHeadline: ["Reach for", "the star"],
     caption: "One gold star to finish it off",
     background: "#1B2560",
     halo: "#6A519C",
@@ -109,6 +131,7 @@ export const scenes: readonly Scene[] = [
   {
     id: 6,
     headline: ["Take me", "home"],
+    phoneHeadline: ["Take me", "home"],
     caption: "All dressed up and ready to go",
     background: "#1D4A3A",
     halo: "#8C9A50",
@@ -180,13 +203,18 @@ export const colors = {
 
 export const scrollPxPerScene = 800;
 
+const amount = "€150";
+const deliveredBy = "delivered by 20\u00a0December";
+
 export const price = {
-  amount: "€150",
-  note: "Tree, lights and every ornament, delivered by 20\u00a0December",
+  amount,
+  note: `Tree, lights and every ornament, ${deliveredBy}`,
+  /** Line above the button in the last scene, phone layout only. */
+  phoneNote: `${amount}, ${deliveredBy}`,
 } as const;
 
 export const cta = {
-  default: "Order for €150",
+  default: `Order for ${amount}`,
   last: "Send me this tree",
   href: "#order",
 } as const;
@@ -196,13 +224,53 @@ export const scrollHint = "Scroll to dress the tree";
 /** A length of `n` stage px (--u is one stage px, set on the stage). */
 export const u = (n: number) => `calc(var(--u) * ${n})`;
 
-/** Sky background for a scene: dark text-side gradient, glow, halo, base colour. */
+/**
+ * Sky background for a scene: dark gradient behind the text, glow, halo, base
+ * colour. The geometry (--sky-shade, --glow-at, --glow-size, --halo-size) is
+ * set per layout in Stage.module.css; only the colours are per scene.
+ */
 export function skyBackground(scene: Scene): string {
-  const at = `at calc(var(--bleed-x) + ${u(glowCentre.x)}) calc(var(--bleed-y) + ${u(glowCentre.y)})`;
   return [
-    "linear-gradient(105deg, rgba(0,0,0,.28), rgba(0,0,0,0) 60%)",
-    `radial-gradient(${u(420)} ${u(400)} ${at}, ${scene.glow}, transparent)`,
-    `radial-gradient(${u(760)} ${u(660)} ${at}, ${scene.halo} 26%, transparent 100%)`,
+    "var(--sky-shade)",
+    `radial-gradient(var(--glow-size) at var(--glow-at), ${scene.glow}, transparent)`,
+    `radial-gradient(var(--halo-size) at var(--glow-at), ${scene.halo} 26%, transparent 100%)`,
     scene.background,
   ].join(", ");
+}
+
+export interface HeadlineRun {
+  /** Words with no line break between them in either layout. */
+  text: string;
+  /** Line break before this run on desktop / on phones. */
+  breakDesktop: boolean;
+  breakPhone: boolean;
+}
+
+/**
+ * The headline as runs of words, each marked with where the desktop and phone
+ * lines break. Rendered once, so it is one heading and read once; each layout
+ * hides the other layout's breaks.
+ */
+export function headlineRuns(scene: Scene): HeadlineRun[] {
+  const ends = (lines: readonly string[]) => {
+    const out = new Set<number>();
+    let n = 0;
+    for (const line of lines.slice(0, -1)) out.add((n += line.split(" ").length) - 1);
+    return out;
+  };
+  const words = scene.headline.join(" ").split(" ");
+  if (scene.phoneHeadline.join(" ") !== words.join(" ")) {
+    throw new Error(`Scene ${scene.id}: phone headline must use the same words`);
+  }
+  const desktop = ends(scene.headline);
+  const phone = ends(scene.phoneHeadline);
+  const runs: HeadlineRun[] = [];
+  words.forEach((text, i) => {
+    const breakDesktop = desktop.has(i - 1);
+    const breakPhone = phone.has(i - 1);
+    const last = runs.at(-1);
+    if (last && !breakDesktop && !breakPhone) last.text += ` ${text}`;
+    else runs.push({ text, breakDesktop, breakPhone });
+  });
+  return runs;
 }

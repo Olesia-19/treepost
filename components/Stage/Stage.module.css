@@ -1,14 +1,24 @@
 /*
  * The 1440x810 stage fits the viewport ("contain"), so the tree is never
  * cropped. Background layers bleed past the stage to cover the viewport.
+ * Portrait screens up to 1024px wide use a 390x844 phone stage instead (the
+ * media block at the end, docs/MOBILE.md). Both use the same elements.
  *
  * Everything is laid out at its real size, with no scale() transform: a scaled
  * image is decoded at its layout size and then stretched, which blurs it.
  *
- * --u        one stage px: min(width / 1440, height / 810).
- * --t        one tree-box px: --u times the tree's 1.05 scale.
- * --bleed-x  space between the stage and the viewport on each side.
- * --bleed-y  space between the stage and the viewport top (stage sits at the bottom).
+ * --u          one stage px: min(width / 1440, svh / 810).
+ * --t          one tree-box px: --u times the tree's scale (--scale, 1.05).
+ * --bleed-x    space between the stage and the viewport on each side.
+ * --bleed-y    space between the stage and the viewport top.
+ * --stage-w    stage width in stage px; ScrollStory reads it to measure --u.
+ * --drop-lift  extra height, in tree-box px, that drops start from.
+ *
+ * No jump when a mobile browser bar hides or shows: the viewport is 100lvh
+ * (the largest height) and the stage is sized and placed with svh (the
+ * smallest), so neither changes. The stage sits at the bottom of the svh area,
+ * and the background bleeds down to the lvh bottom. On desktop all three
+ * heights are the same.
  *
  * cq units resolve against .viewport, the size container.
  */
@@ -16,13 +26,16 @@
 /* Tall scroll wrapper; the viewport sticks to the top while it scrolls past. */
 .story {
   position: relative;
+  height: calc(100lvh + var(--scroll));
 }
 
 .viewport {
+  --svh: 100svh;
+
   position: sticky;
   top: 0;
   width: 100%;
-  height: 100dvh;
+  height: 100lvh;
   overflow: hidden;
   container-type: size;
   background: #14283f;
@@ -32,13 +45,26 @@
 }
 
 .stage {
-  --u: min(calc(100cqw / 1440), calc(100cqh / 810));
+  --stage-w: 1440;
+  --drop-lift: 0;
+  --u: min(calc(100cqw / 1440), calc(var(--svh) / 810));
   --bleed-x: calc((100cqw - var(--u) * 1440) / 2);
-  --bleed-y: calc(100cqh - var(--u) * 810);
+  --bleed-y: calc(var(--svh) - var(--u) * 810);
+
+  /* Sky geometry, used by skyBackground() in lib/scenes.ts. Glow and halo are
+     centred behind the tree at (1010, 480); the shade is on the text side. */
+  --sky-shade: linear-gradient(105deg, rgba(0, 0, 0, 0.28), rgba(0, 0, 0, 0) 60%);
+  --glow-at: calc(var(--bleed-x) + var(--u) * 1010) calc(var(--bleed-y) + var(--u) * 480);
+  --glow-size: calc(var(--u) * 420) calc(var(--u) * 400);
+  --halo-size: calc(var(--u) * 760) calc(var(--u) * 660);
+
+  /* Desktop safe areas are 0; in landscape on a notched phone they keep the
+     text and dots clear of the notch. */
+  --safe-left: max(0px, env(safe-area-inset-left, 0px) - var(--u) * 76);
 
   position: absolute;
   left: 50%;
-  bottom: 0;
+  top: var(--bleed-y);
   width: calc(var(--u) * 1440);
   height: calc(var(--u) * 810);
   margin-left: calc(var(--u) * -720);
@@ -86,16 +112,78 @@
   height: calc((100cqh + 2px) * 1.12);
 }
 
+/* The swirl's centre sits behind the tree. */
+.brushImage {
+  object-position: 70% 59%;
+}
+
 /* 4. Snow ground: as wide as the viewport, top edge fixed so the snow line stays put. */
 .ground {
   position: absolute;
   left: calc(-1 * var(--bleed-x) - 1px);
+  top: var(--y);
   width: calc(100cqw + 2px);
+  height: var(--h);
+}
+
+.groundImage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  object-position: 50% 0;
+}
+
+/*
+ * Below the ground, for the extra height when a mobile browser bar hides
+ * (lvh taller than svh): copies of the plain lower half of
+ * snow-ground-mobile.webp, the part under its painted shadow and lines. Each
+ * copy overlaps the one above and fades in over it, so there is no edge or
+ * seam, and every other copy is flipped sideways so neighbours never repeat.
+ * The image keeps its aspect ratio at the ground's width. The overlap is at
+ * most the bar's height (lvh - svh, 100cqh - --svh), so on desktop, where
+ * that is 0, the copies lie entirely below the viewport and change nothing.
+ */
+.ground {
+  --fill-img-h: calc((100cqw + 2px) * 300 / 430);
+  --fill-h: calc(var(--fill-img-h) * 0.5);
+  --fill-overlap: max(0px, min(calc(var(--fill-h) * 0.4), calc(100cqh - var(--svh))));
+}
+
+.groundFill {
+  position: absolute;
+  left: 0;
+  top: calc(100% - var(--fill-overlap) + var(--n) * (var(--fill-h) - var(--fill-overlap)));
+  width: 100%;
+  height: var(--fill-h);
+  overflow: hidden;
+  -webkit-mask: linear-gradient(transparent, #000 var(--fill-overlap));
+  mask: linear-gradient(transparent, #000 var(--fill-overlap));
+}
+
+.groundFill:nth-child(even) {
+  transform: scaleX(-1);
+}
+
+/* The whole image, its bottom edge on the copy's bottom edge. */
+.fillImage {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: var(--fill-img-h);
 }
 
 /* 5. Tree box and its layers */
 .tree {
+  --t: calc(var(--u) * var(--scale));
+
   position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
 }
 
 .fill {
@@ -125,6 +213,14 @@
 
 .star {
   filter: drop-shadow(0 0 calc(var(--t) * 18) rgba(255, 200, 100, 0.75));
+}
+
+/* 6. Gifts */
+.gifts {
+  left: var(--x);
+  top: var(--y);
+  width: var(--w);
+  height: var(--h);
 }
 
 /* 7. Snowflakes, faint behind the text */
@@ -181,7 +277,7 @@
 /* 8. Text, button, dots */
 .text {
   position: absolute;
-  left: calc(var(--u) * 76);
+  left: calc(var(--u) * 76 + var(--safe-left));
   top: calc(var(--u) * 140);
   width: calc(var(--u) * 660);
   pointer-events: none;
@@ -194,6 +290,11 @@
   font-size: calc(var(--u) * 138);
   line-height: 0.96;
   white-space: nowrap;
+}
+
+/* The headline carries both layouts' line breaks; each hides the other's. */
+.phoneBreak {
+  display: none;
 }
 
 .caption {
@@ -227,8 +328,8 @@
 
 .button {
   position: absolute;
-  left: calc(var(--u) * 76);
-  bottom: calc(var(--u) * 44);
+  left: calc(var(--u) * 76 + var(--safe-left));
+  bottom: calc(var(--u) * 44 + env(safe-area-inset-bottom, 0px));
   height: calc(var(--u) * 60);
   padding: 0 calc(var(--u) * 32);
   border-radius: calc(var(--u) * 4);
@@ -261,18 +362,23 @@
 
 .hint {
   position: absolute;
-  left: calc(var(--u) * 318);
-  bottom: calc(var(--u) * 60);
+  left: calc(var(--u) * 318 + var(--safe-left));
+  bottom: calc(var(--u) * 60 + env(safe-area-inset-bottom, 0px));
   margin: 0;
   font-size: calc(var(--u) * 22);
   line-height: normal;
   color: #2b2a33;
 }
 
+/* The price line above the button: phone layout only. */
+.note {
+  display: none;
+}
+
 /* At the viewport's right edge, centred on the stage. */
 .dots {
   position: absolute;
-  right: calc(calc(var(--u) * 14) - var(--bleed-x));
+  right: calc(calc(var(--u) * 14) - var(--bleed-x) + env(safe-area-inset-right, 0px));
   top: 50%;
   transform: translateY(-50%);
   display: flex;
@@ -315,5 +421,158 @@
 @media (prefers-reduced-motion: reduce) {
   .dot {
     transition: none;
+  }
+}
+
+/*
+ * Phone layout (docs/MOBILE.md): the same scenes on a 390x844 stage.
+ * Landscape phones and anything wider than 1024px keep the desktop layout.
+ * Keep the numbers in step with `phone` in lib/scenes.ts.
+ */
+@media (orientation: portrait) and (max-width: 1024px) {
+  .stage {
+    --stage-w: 390;
+    /* Drops start above the screen: the tree box top is far lower than on desktop. */
+    --drop-lift: 340;
+    --u: min(calc(100cqw / 390), calc(var(--svh) / 844));
+    --bleed-x: calc((100cqw - var(--u) * 390) / 2);
+    --bleed-y: calc(var(--svh) - var(--u) * 844);
+    /* One tree-box px: the tree is scaled to 0.66. */
+    --tp: calc(var(--u) * 0.66);
+
+    --sky-shade: linear-gradient(rgba(0, 0, 0, 0.34), rgba(0, 0, 0, 0) 40%);
+    --glow-at: calc(var(--bleed-x) + var(--u) * 195) calc(var(--bleed-y) + var(--u) * 520);
+    --glow-size: calc(var(--u) * 260) calc(var(--u) * 260);
+    --halo-size: calc(var(--u) * 440) calc(var(--u) * 440);
+
+    /* Button: 24px side margins, at most 420px wide, 28px above the bottom. */
+    --button-w: min(calc(100cqw - 48px), 420px);
+    --button-h: max(44px, calc(var(--u) * 56));
+    --button-bottom: calc(var(--u) * 28 + env(safe-area-inset-bottom, 0px));
+
+    width: calc(var(--u) * 390);
+    height: calc(var(--u) * 844);
+    margin-left: calc(var(--u) * -195);
+  }
+
+  /* Centred on the star at (195, 283). */
+  .burst {
+    left: calc(var(--u) * -23);
+    top: calc(var(--u) * 78);
+    width: calc(var(--u) * 436);
+    height: calc(var(--u) * 409);
+  }
+
+  /* The image is fitted by height (the box is portrait); move it so the
+     swirl's centre, 70% across the image, is at the centre of the screen. */
+  .brushImage {
+    object-position: calc((100cqw + 2px) * 0.56 - (100cqh + 2px) * 1.12 * 16 / 9 * 0.7) 0;
+  }
+
+  /*
+   * 430x300 at left -20, top 600 on a 390-wide screen. Wider screens widen it
+   * to cover the screen, at the same aspect ratio, keeping its painted
+   * shadow (35% down) under the foot of the trunk.
+   */
+  .ground {
+    --gw: max(calc(var(--u) * 430), calc(100cqw + 2px));
+    --fill-img-h: calc(var(--gw) * 300 / 430);
+    left: calc(var(--u) * 195 - var(--gw) / 2);
+    top: calc(var(--u) * 705 - var(--gw) * 0.35 * 300 / 430);
+    width: var(--gw);
+    height: calc(var(--gw) * 300 / 430);
+  }
+
+  /* The 588x730 box scaled to 0.66, centred, foot of the trunk (box y 701) at 704. */
+  .tree {
+    --t: var(--tp);
+    left: calc(var(--u) * 195 - var(--tp) * 294);
+    top: calc(var(--u) * 704 - var(--tp) * 701.17);
+    width: calc(var(--tp) * 588);
+    height: calc(var(--tp) * 730);
+  }
+
+  /* Inside the tree box at 40, 542, 508x173 (box px). */
+  .gifts {
+    left: calc(var(--u) * 195 + var(--tp) * (40 - 294));
+    top: calc(var(--u) * 704 + var(--tp) * (542 - 701.17));
+    width: calc(var(--tp) * 508);
+    height: calc(var(--tp) * 173);
+  }
+
+  .snow {
+    -webkit-mask: linear-gradient(
+      rgba(0, 0, 0, 0.25) calc(var(--bleed-y) + var(--u) * 200),
+      #000 calc(var(--bleed-y) + var(--u) * 320)
+    );
+    mask: linear-gradient(
+      rgba(0, 0, 0, 0.25) calc(var(--bleed-y) + var(--u) * 200),
+      #000 calc(var(--bleed-y) + var(--u) * 320)
+    );
+  }
+
+  /* Text spans the screen and is centred. */
+  .text {
+    left: calc(-1 * var(--bleed-x));
+    top: calc(var(--u) * 54);
+    width: 100cqw;
+    padding: 0 16px;
+    text-align: center;
+  }
+
+  /* A soft shadow keeps the headline readable while ornaments fall behind it. */
+  .headline {
+    font-size: calc(var(--u) * var(--phone-size, 53));
+    line-height: 0.97;
+    text-shadow: 0 0 calc(var(--u) * 16) rgba(0, 0, 0, 0.22);
+  }
+
+  .desktopBreak {
+    display: none;
+  }
+
+  .phoneBreak {
+    display: revert;
+  }
+
+  .caption {
+    margin-top: calc(var(--u) * 10);
+    width: auto;
+    font-size: max(16px, calc(var(--u) * 20));
+    text-shadow: 0 0 calc(var(--u) * 12) rgba(0, 0, 0, 0.22);
+  }
+
+  .priceRow,
+  .dots {
+    display: none;
+  }
+
+  .button {
+    left: calc(var(--u) * 195 - var(--button-w) / 2);
+    bottom: var(--button-bottom);
+    width: var(--button-w);
+    height: var(--button-h);
+    padding: 0;
+    justify-content: center;
+    font-size: max(16px, calc(var(--u) * 21));
+  }
+
+  /* One line of dark text centred just above the button. */
+  .hint,
+  .note {
+    position: absolute;
+    margin: 0;
+    line-height: normal;
+    left: calc(-1 * var(--bleed-x));
+    bottom: calc(var(--button-bottom) + var(--button-h) + var(--u) * 12);
+    width: 100cqw;
+    padding: 0 16px;
+    font-size: max(16px, calc(var(--u) * 17));
+    text-align: center;
+    color: #22303a;
+  }
+
+  .note {
+    display: block;
   }
 }

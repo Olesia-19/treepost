@@ -47,6 +47,11 @@ export interface Track {
   rest?: number;
   /** Coordinate space of a y offset: stage px (default) or tree-box px. */
   space?: "stage" | "tree";
+  /**
+   * A drop: its start is raised by the layout's --drop-lift (tree-box px, 0 on
+   * desktop), so it starts above the visible screen on phones too.
+   */
+  lift?: boolean;
 }
 
 /** CSS variable holding one px of each coordinate space. */
@@ -55,7 +60,10 @@ export const spaceVar = (t: Track) => (t.space === "tree" ? "--t" : "--u");
 export const unitOf = (prop: TrackProp) =>
   prop === "y" ? "px" : prop === "rotation" ? "deg" : prop === "--lit" ? "%" : "";
 
-export const valueAt = (t: Track, p: number) => t.from + (t.to - t.from) * t.curve(p);
+export const valueAt = (t: Track, p: number, lift = 0) => {
+  const from = t.lift ? t.from - lift : t.from;
+  return from + (t.to - from) * t.curve(p);
+};
 
 const star = (p: number) => clamp((p - 3.15) / 0.75);
 const gift = (p: number) => clamp((p - 4.3) / 0.6);
@@ -81,6 +89,7 @@ function ornamentTracks(): Track[] {
           only: "motion",
           rest: 0,
           space: "tree",
+          lift: true,
         },
         {
           target,
@@ -172,6 +181,7 @@ export const tracks: readonly Track[] = [
     only: "motion",
     rest: 0,
     space: "tree",
+    lift: true,
   },
   { target: "star", prop: "opacity", from: 0, to: 1, curve: (p) => clamp(star(p) * 4) },
   {
@@ -199,6 +209,14 @@ export const tracks: readonly Track[] = [
   },
   { target: "gifts", prop: "opacity", from: 0, to: 1, curve: (p) => smooth(gift(p)) },
   { target: "hint", prop: "opacity", from: 0, to: 1, curve: (p) => clamp(1 - p * 5) },
+  // Phone layout only: the price line above the button, the hint's mirror image.
+  {
+    target: "note",
+    prop: "opacity",
+    from: 0,
+    to: 1,
+    curve: (p) => clamp((p - transitions + 0.2) * 5),
+  },
 ];
 
 /**
@@ -214,7 +232,10 @@ export function initialStyle(
   for (const t of tracks) {
     if (t.target !== target || t.only === "reduced") continue;
     const v = Math.round(valueAt(t, 0) * 1000) / 1000;
-    if (t.prop === "y") transform.unshift(`translateY(calc(var(${spaceVar(t)}) * ${v}))`);
+    // A drop's lift scales with (1 - curve(0)), the share of the drop still to go.
+    const lift = t.lift ? Math.round((1 - t.curve(0)) * 1000) / 1000 : 0;
+    const by = lift ? `(${v} - var(--drop-lift) * ${lift})` : v;
+    if (t.prop === "y") transform.unshift(`translateY(calc(var(${spaceVar(t)}) * ${by}))`);
     else if (t.prop === "rotation") transform.push(`rotate(${v}deg)`);
     else if (t.prop === "opacity") style.opacity = v;
     else style[t.prop] = `${v}%`;

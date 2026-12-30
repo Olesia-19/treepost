@@ -5,7 +5,7 @@ import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
-import { scrollPxPerScene, stage, tree } from "@/lib/scenes";
+import { scrollPxPerScene, tree } from "@/lib/scenes";
 import {
   sceneIndexAt,
   storyProgress,
@@ -29,6 +29,10 @@ interface ScrollStoryProps {
  * tracks and keeps the current scene index in `data-scene` (no React state).
  * Elements to animate are found by their `data-anim` attribute; scene dots by
  * `data-scene-dot`.
+ *
+ * The layout (desktop or phone) is pure CSS. Offsets are measured from it on
+ * every refresh: one stage px from [data-stage] and its --stage-w, one tree-box
+ * px from [data-tree-box], and the drop lift from --drop-lift.
  */
 export default function ScrollStory({ className, style, children }: ScrollStoryProps) {
   const root = useRef<HTMLDivElement>(null);
@@ -38,11 +42,17 @@ export default function ScrollStory({ className, style, children }: ScrollStoryP
       const el = root.current;
       if (!el) return;
 
-      // One stage px in CSS px, matching --u: the viewport is the size container.
-      const viewport = el.querySelector<HTMLElement>("[data-viewport]") ?? el;
-      const stagePx = () =>
-        Math.min(viewport.clientWidth / stage.width, viewport.clientHeight / stage.height);
-      const pxPer = (t: Track) => (t.space === "tree" ? stagePx() * tree.scale : stagePx());
+      const stageEl = el.querySelector<HTMLElement>("[data-stage]");
+      const treeEl = el.querySelector<HTMLElement>("[data-tree-box]");
+      if (!stageEl || !treeEl) return;
+      const cssNumber = (name: string) =>
+        parseFloat(getComputedStyle(stageEl).getPropertyValue(name)) || 0;
+      /** One stage px in CSS px (--u). */
+      const stagePx = () => stageEl.getBoundingClientRect().width / cssNumber("--stage-w");
+      /** One tree-box px in CSS px (--t). */
+      const treePx = () => treeEl.getBoundingClientRect().width / tree.width;
+      const pxPer = (t: Track) => (t.space === "tree" ? treePx() : stagePx());
+      const lift = () => cssNumber("--drop-lift");
 
       const dots = Array.from(
         el.querySelectorAll<HTMLButtonElement>("[data-scene-dot]"),
@@ -107,16 +117,19 @@ export default function ScrollStory({ className, style, children }: ScrollStoryP
             // the prototype's maths exactly. GSAP renders the start from the
             // `from` value without the ease, so the tween runs between the real
             // start and end values; a track that ends where it started (text
-            // fading in and out) gets a nominal span of 1.
+            // fading in and out) gets a nominal span of 1. The ease does not
+            // depend on the start value, so a drop's lift only moves its ends.
             const v0 = valueAt(t, 0);
             const span = valueAt(t, transitions) - v0 || 1;
-            const at = (v: number) =>
-              t.prop === "y" ? () => v * pxPer(t) : `${v}${unit}`;
+            const at = (p: number, v: number) =>
+              t.prop === "y"
+                ? () => valueAt(t, p, lift()) * pxPer(t)
+                : `${v}${unit}`;
             tl.fromTo(
               targets,
-              { [t.prop]: at(v0) },
+              { [t.prop]: at(0, v0) },
               {
-                [t.prop]: at(v0 + span),
+                [t.prop]: at(transitions, v0 + span),
                 ease: (x: number) =>
                   (valueAt(t, storyProgress(x * transitions)) - v0) / span,
               },
