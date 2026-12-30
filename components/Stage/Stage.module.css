@@ -11,8 +11,14 @@
  * cq units resolve against .viewport, the size container.
  */
 
-.viewport {
+/* Tall scroll wrapper; the viewport sticks to the top while it scrolls past. */
+.story {
   position: relative;
+}
+
+.viewport {
+  position: sticky;
+  top: 0;
   width: 100%;
   height: 100dvh;
   overflow: hidden;
@@ -72,9 +78,9 @@
   );
 }
 
-/* 3. Brush strokes */
+/* 3. Brush strokes (transform is set inline and animated) */
 .brush {
-  transform: scale(1.12) rotate(var(--brush-rotate, 0deg));
+  will-change: transform;
 }
 
 /* 4. Snow ground: as wide as the viewport, top edge fixed so the snow line stays put. */
@@ -134,15 +140,40 @@
   );
 }
 
+/*
+ * Each copy keeps the image's full height (16:9, cropped only at the sides),
+ * so the bottom of one copy meets the top of the next and the loop is seamless.
+ * The column moves down by exactly one copy per cycle.
+ */
 .snowfall {
+  --copy-h: max(calc((var(--bw) + 2px) * 0.5625), calc(var(--bh) + 2px));
   position: absolute;
-  inset: 0 0 auto;
-  height: 200%;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: calc(2 * var(--copy-h));
+  animation: snowfall 26s linear infinite;
+  will-change: transform;
 }
 
 .snowCopy {
   position: relative;
-  height: 50%;
+  height: var(--copy-h);
+}
+
+@keyframes snowfall {
+  from {
+    transform: translateY(-50%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snowfall {
+    animation: none;
+  }
 }
 
 /* 8. Text, button, dots */
@@ -151,6 +182,8 @@
   left: 76px;
   top: 140px;
   width: 660px;
+  pointer-events: none;
+  will-change: transform, opacity;
 }
 
 .headline {
@@ -206,6 +239,16 @@
   text-decoration: none;
 }
 
+/* Label follows the current scene (data-scene on .story). */
+.ctaLast,
+.story[data-scene="5"] .ctaDefault {
+  display: none;
+}
+
+.story[data-scene="5"] .ctaLast {
+  display: inline;
+}
+
 .button:hover {
   opacity: 0.92;
 }
@@ -235,11 +278,21 @@
   flex-direction: column;
 }
 
-.dotSlot {
+.dotButton {
   width: 44px;
   height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
   display: grid;
   place-items: center;
+}
+
+.dotButton:focus-visible {
+  outline: 3px solid #fff3dc;
+  outline-offset: -6px;
+  border-radius: 50%;
 }
 
 .dot {
@@ -248,9 +301,18 @@
   border-radius: 6px;
   background: #fff3dc;
   opacity: 0.55;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
 }
 
-.dotActive {
+.dotButton[aria-current] .dot {
   opacity: 1;
   transform: scale(1.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    transition: none;
+  }
 }
