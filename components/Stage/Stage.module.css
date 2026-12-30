@@ -1,0 +1,256 @@
+/*
+ * The 1440x810 stage is scaled to fit the viewport ("contain"), so the tree is
+ * never cropped. Background layers bleed past the stage to cover the viewport.
+ *
+ * --s        stage scale, a unitless number: min(width / 1440, height / 810).
+ *            tan(atan2(a, b)) turns a ratio of two lengths into a number.
+ * --bw, --bh viewport size in stage px.
+ * --bleed-x  stage px between the stage and the viewport on each side.
+ * --bleed-y  stage px between the stage and the viewport top (stage sits at the bottom).
+ *
+ * cq units resolve against .viewport, the size container.
+ */
+
+.viewport {
+  position: relative;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  container-type: size;
+  background: #14283f;
+  color: #fdefd2;
+  font-family: var(--font-body), Georgia, serif;
+  font-weight: 500;
+}
+
+.stage {
+  --s: min(tan(atan2(100cqw, 1440px)), tan(atan2(100cqh, 810px)));
+  --bw: calc(100cqw / var(--s));
+  --bh: calc(100cqh / var(--s));
+  --bleed-x: calc((var(--bw) - 1440px) / 2);
+  --bleed-y: calc(var(--bh) - 810px);
+
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 1440px;
+  height: 810px;
+  margin-left: -720px;
+  transform: scale(var(--s));
+  transform-origin: 50% 100%;
+}
+
+/* Covers the whole viewport, in stage coordinates. 1px extra hides rounding gaps. */
+.bleed {
+  position: absolute;
+  left: calc(-1 * var(--bleed-x) - 1px);
+  top: calc(-1 * var(--bleed-y) - 1px);
+  width: calc(var(--bw) + 2px);
+  height: calc(var(--bh) + 2px);
+}
+
+.cover {
+  object-fit: cover;
+}
+
+/* 1. Skies */
+.sky {
+  pointer-events: none;
+}
+
+/* 2. Light burst behind the star */
+.burst {
+  position: absolute;
+  left: 680px;
+  top: -210px;
+  width: 660px;
+  height: 620px;
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 226, 150, 0.75),
+    rgba(255, 210, 120, 0)
+  );
+}
+
+/* 3. Brush strokes */
+.brush {
+  transform: scale(1.12) rotate(var(--brush-rotate, 0deg));
+}
+
+/* 4. Snow ground: as wide as the viewport, top edge fixed so the snow line stays put. */
+.ground {
+  position: absolute;
+  left: calc(-1 * var(--bleed-x) - 1px);
+  width: calc(var(--bw) + 2px);
+}
+
+/* 5. Tree box and its layers */
+.tree {
+  position: absolute;
+}
+
+.fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lights {
+  -webkit-mask: linear-gradient(#000 calc(var(--lit) - 22%), transparent var(--lit));
+  mask: linear-gradient(#000 calc(var(--lit) - 22%), transparent var(--lit));
+}
+
+.layer,
+.ornament,
+.star {
+  position: absolute;
+  height: auto;
+}
+
+.ornament {
+  transform-origin: 50% 0;
+  filter: drop-shadow(1px 5px 4px rgba(8, 16, 8, 0.55));
+}
+
+.star {
+  filter: drop-shadow(0 0 18px rgba(255, 200, 100, 0.75));
+}
+
+/* 7. Snowflakes, faint behind the text */
+.snow {
+  overflow: hidden;
+  pointer-events: none;
+  -webkit-mask: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.25) calc(var(--bleed-x) + 547px),
+    #000 calc(var(--bleed-x) + 749px)
+  );
+  mask: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.25) calc(var(--bleed-x) + 547px),
+    #000 calc(var(--bleed-x) + 749px)
+  );
+}
+
+.snowfall {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 200%;
+}
+
+.snowCopy {
+  position: relative;
+  height: 50%;
+}
+
+/* 8. Text, button, dots */
+.text {
+  position: absolute;
+  left: 76px;
+  top: 140px;
+  width: 660px;
+}
+
+.headline {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: 138px;
+  line-height: 0.96;
+  white-space: nowrap;
+}
+
+.caption {
+  margin: 24px 0 0;
+  width: 560px;
+  font-size: 34px;
+  line-height: 1.2;
+}
+
+.priceRow {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  margin-top: 26px;
+}
+
+.price {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: 92px;
+  line-height: 1;
+}
+
+.priceNote {
+  margin: 0;
+  width: 330px;
+  font-size: 22px;
+  line-height: 1.3;
+}
+
+.button {
+  position: absolute;
+  left: 76px;
+  bottom: 44px;
+  height: 60px;
+  padding: 0 32px;
+  border-radius: 4px;
+  display: flex;
+  align-items: center;
+  background: #8e1b2c;
+  color: #fff3dc;
+  font-size: 25px;
+  text-decoration: none;
+}
+
+.button:hover {
+  opacity: 0.92;
+}
+
+.button:focus-visible {
+  outline: 3px solid #fff3dc;
+  outline-offset: 3px;
+}
+
+.hint {
+  position: absolute;
+  left: 318px;
+  bottom: 60px;
+  margin: 0;
+  font-size: 22px;
+  line-height: normal;
+  color: #2b2a33;
+}
+
+/* At the viewport's right edge, centred on the stage. */
+.dots {
+  position: absolute;
+  right: calc(14px - var(--bleed-x));
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  flex-direction: column;
+}
+
+.dotSlot {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+
+.dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+  background: #fff3dc;
+  opacity: 0.55;
+}
+
+.dotActive {
+  opacity: 1;
+  transform: scale(1.35);
+}
