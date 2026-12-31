@@ -54,4 +54,10 @@ body {
     scroll-snap-align: end;
     scroll-snap-stop: normal;
   }
+
+  /* A field in the order panel has focus (OrderPanel): no snapping while the
+     keyboard opens, switches or closes. */
+  html[data-typing] {
+    scroll-snap-type: none;
+  }
 }

@@ -45,18 +45,43 @@ export const order = {
   price: price.amount,
   priceNote: "Tree, lights, every ornament and delivery",
   pickDay: "Pick your day in December",
+  /** Above the fields. True: nothing typed is sent, stored or logged. */
+  privacyNote: "A concept project: nothing you type leaves this page",
   send: (day: Day) => `Send it on ${dayLabel(day)}`,
-  note: "A concept project: nothing is sold or sent",
   sentTitle: (day: Day) => ["See you on", dayLabel(day)] as const,
   sentText:
     "Or we would, if Treepost were real. This is a concept project, so nothing was sold or sent. Thank you for dressing the tree.",
-  changeDay: "Change the day",
+  change: "Change something",
   credit: {
     text: "Treepost is a concept site, designed and built by",
     name: "Olesia",
     href: "https://olesiadev.com",
   },
 } as const;
+
+/** The two fields: kept in the page's memory only, never sent or stored. */
+export const fields = {
+  address: {
+    label: "Your address",
+    autoComplete: "address-line1",
+    maxLength: 120,
+    error: "Tell us where to bring the tree",
+  },
+  phone: {
+    label: "Your phone",
+    autoComplete: "tel",
+    maxLength: 20,
+    error: "Add a phone number we could call",
+  },
+} as const;
+export type FieldName = keyof typeof fields;
+
+/** Digits, spaces, +, - and brackets, with at least 7 digits. */
+const phoneChars = /^[\d\s+\-()]*$/;
+export const isValid: Record<FieldName, (value: string) => boolean> = {
+  address: (v) => v.trim().length > 0,
+  phone: (v) => phoneChars.test(v) && (v.match(/\d/g)?.length ?? 0) >= 7,
+};
 
 /** Images for the day baubles and the panel. */
 export const dayBauble = { gold: baubleGold, red: baubleRed } as const;

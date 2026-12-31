@@ -374,11 +374,80 @@
   box-shadow: 0 0 0 3px #ffdf92;
 }
 
+.privacy {
+  margin: calc(24px + 2 * var(--p) + 26 * var(--g)) 0 0;
+  font-size: calc(16px + 1 * var(--p) + 17 * var(--g));
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.field {
+  margin-top: calc(12px + 2 * var(--p) + 14 * var(--g));
+}
+
+.fieldLabel {
+  display: block;
+  margin-bottom: 6px;
+  font-size: calc(16px + 2 * var(--p) + 18 * var(--g));
+  line-height: 1.25;
+}
+
+/* Outlined on a dark wash: quieter than the filled button below. Never under
+   16px, so iOS does not zoom in on focus. */
+.input {
+  display: block;
+  width: 100%;
+  height: calc(48px + 4 * var(--p) + 52 * var(--g));
+  margin: 0;
+  padding: 0 calc(14px + 2 * var(--p) + 16 * var(--g));
+  border: 2px solid #fdefd2;
+  border-radius: 4px;
+  background: rgba(8, 28, 20, 0.32);
+  color: #fdefd2;
+  caret-color: #fdefd2;
+  font: inherit;
+  font-size: max(16px, calc(18px + 1 * var(--p) + 19 * var(--g)));
+  /* The page scrolls a focused field into view with room for its error line. */
+  scroll-margin-block: 16px 48px;
+}
+
+.input:focus-visible {
+  outline: 3px solid #ffdf92;
+  outline-offset: 3px;
+}
+
+.input[aria-invalid] {
+  border-color: #ffc9b9;
+}
+
+/* Autofill must not turn the field white, blue or yellow: an inset shadow in
+   the field's own dark colour covers the browser's fill, and the text keeps
+   its colour. */
+.input:-webkit-autofill,
+.input:-webkit-autofill:hover,
+.input:-webkit-autofill:focus,
+.input:autofill {
+  -webkit-text-fill-color: #fdefd2;
+  box-shadow: 0 0 0 100px #1a3c2f inset;
+  caret-color: #fdefd2;
+  filter: none;
+  transition: background-color 100000s 0s;
+}
+
+/* One line kept for the error, filled or not, so the panel keeps its height. */
+.error {
+  min-height: 1.25em;
+  margin: 6px 0 0;
+  font-size: calc(16px + 1 * var(--p) + 17 * var(--g));
+  line-height: 1.25;
+  color: #ffd4c6;
+}
+
 .send {
   display: block;
   width: 100%;
   height: calc(56px + 6 * var(--p) + 62 * var(--g));
-  margin-top: calc(29px + 2 * var(--p) + 31 * var(--g));
+  margin-top: calc(14px + 2 * var(--p) + 16 * var(--g));
   padding: 0 12px;
   border: 0;
   border-radius: 4px;
@@ -397,14 +466,6 @@
 .change:focus-visible {
   outline: 3px solid #ffdf92;
   outline-offset: 3px;
-}
-
-.note {
-  margin: calc(12px + 1 * var(--p) + 13 * var(--g)) 0 0;
-  font-size: calc(16px + 1 * var(--p) + 17 * var(--g));
-  line-height: 1.3;
-  text-align: center;
-  text-wrap: balance;
 }
 
 .sent {
@@ -495,7 +556,9 @@
     grid-row: 1;
     align-self: start;
     width: auto;
-    margin-top: calc(87px + 87 * var(--g));
+    /* Higher than the mockup's 87: the fields make the panel taller, and it
+       stays balanced with the list on the left. */
+    margin-top: calc(40px + 40 * var(--g));
   }
 
   .credit {
