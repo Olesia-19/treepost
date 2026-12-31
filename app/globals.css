@@ -22,7 +22,25 @@ body {
  * [data-after-story] element: it is one more snap point, and when it is taller
  * than the screen it scrolls freely inside. Keep the media query in step with
  * `phone.media` in lib/scenes.ts.
+ *
+ * Its top is the only start position after the story, so without a second
+ * point iOS snaps back to it after the bounce at the end of the page.
+ * [data-snap-end], a 1px anchor at its very bottom, makes the end of the page a
+ * resting place too. It is absolutely placed: no height, no width.
  */
+[data-after-story] {
+  position: relative;
+}
+
+[data-snap-end] {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
 @media (orientation: portrait) and (max-width: 1024px) {
   html {
     scroll-snap-type: y mandatory;
@@ -30,5 +48,10 @@ body {
 
   [data-after-story] {
     scroll-snap-align: start;
+  }
+
+  [data-snap-end] {
+    scroll-snap-align: end;
+    scroll-snap-stop: normal;
   }
 }

@@ -1,0 +1,510 @@
+/*
+ * The order section (docs/ORDER.md). A normal page section after the story:
+ * no stage, no scroll animation.
+ *
+ * Fluid sizes: a value is set at the 390 phone width (A) and at 1440 (B) as
+ * calc(A + (B - A) * var(--p) + B * var(--g)):
+ *   --p  0px at 390 wide, 1px at 1440 (clamped), so (B - A) * --p is the lerp.
+ *   --g  0px up to 1440, then grows at half speed: 1440 + 480 wide adds 1/6.
+ * Both are in cqw of .section, so a classic scrollbar does not count. Keep the
+ * phone/desktop numbers in step with the `sizes` in Order.tsx / OrderPanel.tsx
+ * (lib/fluid.ts).
+ *
+ * Layout: one centred column; three item columns from 600px; the panel beside
+ * the items from 1200px, where it fits (desktop: panel at x = 884 at 1440).
+ */
+
+.section {
+  /*
+   * How far the painted drift rises over the end of the story: 32px at 1440,
+   * scaled with the image (it is drawn at the section's width), and never so
+   * far that the drift's highest point (8px down the image at 1440) comes
+   * within 6px of the story's button. --bottom is that button's distance from
+   * the bottom of the screen: keep it in step with .button in
+   * Stage.module.css (44 stage px; one stage px = min(100vw / 1440, 100svh / 810)).
+   * The safe-area inset only lifts the button further.
+   */
+  --stage-px: min(calc(100vw / 1440), calc(100svh / 810));
+  --bottom: calc(var(--stage-px) * 44);
+  --overlap: min(calc(100vw * 32 / 1440), calc(var(--bottom) + 100vw * 8 / 1440 - 6px));
+
+  position: relative;
+  margin-top: calc(-1 * var(--overlap));
+  container-type: inline-size;
+  overflow: clip;
+  /* Below the drift's top, #DFE6E4 behind and below the image: the drift's
+     gaps show the story above the story's end and snow colour below it,
+     never the page background. */
+  background: linear-gradient(transparent var(--overlap), #dfe6e4 var(--overlap));
+  color: #17382d;
+  font-family: var(--font-body), Georgia, serif;
+  font-weight: 500;
+}
+
+/*
+ * The story's phone layout (portrait up to 1024 wide): its button sits
+ * --button-bottom above the screen's bottom (Stage.module.css), worked out
+ * here the same way. One stage px = min(100vw / 390, 100svh / 844).
+ */
+@media (orientation: portrait) and (max-width: 1024px) {
+  .section {
+    --stage-px: min(calc(100vw / 390), calc(100svh / 844));
+    --button-h: max(44px, calc(var(--stage-px) * 56));
+    --line-h: calc(max(16px, calc(var(--stage-px) * 17)) * 1.15);
+    --line-room: calc(var(--stage-px) * 132 - var(--stage-px) * 0.7 * 13.83 - 8px - var(--line-h));
+    --bottom: min(
+      calc(var(--stage-px) * 28),
+      max(12px, calc(var(--line-room) - 6px - var(--button-h)))
+    );
+  }
+}
+
+/* Portrait phones: the tall image, drawn at 390x1350 on a 390 screen (keep the
+   media query in step with snowPhoneMedia in Order.tsx). Its drift rises 24px
+   at 390, its highest point 7px down the image. */
+@media (orientation: portrait) and (max-width: 599px) {
+  .section {
+    --overlap: min(calc(100vw * 24 / 390), calc(var(--bottom) + 100vw * 7 / 390 - 6px));
+  }
+
+  .snowCopy {
+    aspect-ratio: 390 / 675;
+  }
+}
+
+.snow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+
+.snowImage {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* Half the image's height (its plain lower half): 1440x1000 drawn, or 390x1350
+   on portrait phones. */
+.snowCopy {
+  overflow: hidden;
+  aspect-ratio: 1440 / 500;
+}
+
+.snowCopy .snowImage {
+  transform: translateY(-50%);
+}
+
+.snowCopy[data-flip] {
+  transform: scaleY(-1);
+}
+
+.inner {
+  --p: clamp(0px, calc((100cqw - 390px) / 1050), 1px);
+  --g: max(0px, calc((100cqw - 1440px) / 2880));
+  --side: calc(24px + 52 * var(--p) + 76 * var(--g));
+
+  position: relative;
+  max-width: calc(1440px + 1440 * var(--g));
+  margin: 0 auto;
+  padding: calc(83px + 52 * var(--p) + 135 * var(--g)) var(--side)
+    calc(39px - 8 * var(--p) + 31 * var(--g));
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  text-align: center;
+}
+
+.intro {
+  width: 100%;
+}
+
+.headline {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: calc(50px + 38 * var(--p) + 88 * var(--g));
+  line-height: 0.98;
+  color: #17382d;
+}
+
+/* Focused by script only (a story button brings you here); not a control. */
+.headline:focus {
+  outline: none;
+}
+
+.caption {
+  margin: calc(11px + 11 * var(--p) + 22 * var(--g)) 0 0;
+  font-size: calc(20px + 8 * var(--p) + 28 * var(--g));
+  line-height: 1.2;
+  text-wrap: balance;
+}
+
+.items {
+  --col: calc(171px + 70 * var(--p) + 241 * var(--g));
+
+  list-style: none;
+  margin: calc(37px + 16 * var(--p) + 53 * var(--g)) 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, var(--col)));
+  justify-content: center;
+  row-gap: calc(29px + 19 * var(--p) + 48 * var(--g));
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+
+.art {
+  --h: calc(74px + 38 * var(--p) + 112 * var(--g));
+
+  height: var(--h);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  isolation: isolate;
+}
+
+.artImage {
+  display: block;
+  width: auto;
+}
+
+/* The gold bauble, tucked behind the red one. */
+.artImage + .artImage {
+  position: relative;
+  z-index: -1;
+  margin-left: calc(var(--h) * -0.22);
+}
+
+.name {
+  margin-top: calc(7px - 1 * var(--p) + 6 * var(--g));
+  font-size: calc(18px + 5 * var(--p) + 23 * var(--g));
+  line-height: 1.2;
+}
+
+.detail {
+  margin-top: 2px;
+  font-size: calc(16px + 2 * var(--p) + 18 * var(--g));
+  line-height: 1.25;
+  color: #4b6057;
+}
+
+/* ---- Panel ---- */
+
+.panel {
+  position: relative;
+  width: min(100%, 520px);
+  margin-top: calc(84px + 30 * var(--p));
+  padding: calc(78px + 26 * var(--p) + 104 * var(--g)) calc(24px + 16 * var(--p) + 40 * var(--g))
+    calc(24px + 13 * var(--p) + 37 * var(--g));
+  border-radius: 6px;
+  background-color: #1d4a3a;
+  box-shadow: 0 18px 40px rgba(23, 56, 45, 0.28);
+  color: #fdefd2;
+  text-align: left;
+}
+
+.panelTexture {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+}
+
+.panelTextureImage {
+  object-fit: fill;
+}
+
+/* Centred on the panel's top edge; its lower part ends above the text. */
+.bow {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: calc(80px + 24 * var(--p) + 104 * var(--g));
+  height: auto;
+  transform: translate(-50%, -36.6%);
+  pointer-events: none;
+}
+
+/* Both states in one cell, so the panel keeps the taller one's height. */
+.states {
+  position: relative;
+  display: grid;
+}
+
+.state {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+/* The other state: invisible, so not clickable, focusable or read (also inert). */
+.state[data-hidden] {
+  visibility: hidden;
+}
+
+.priceRow {
+  display: flex;
+  align-items: center;
+  gap: calc(14px + 10 * var(--p) + 24 * var(--g));
+}
+
+.price {
+  flex: none;
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  /* Smaller below 390 wide, so the note beside it keeps room. */
+  font-size: min(calc(68px + 24 * var(--p) + 92 * var(--g)), calc(35cqw - 68.5px));
+  line-height: 1;
+}
+
+.priceNote {
+  min-width: 0;
+  margin: 0;
+  font-size: min(calc(17px + 3 * var(--p) + 20 * var(--g)), max(16px, 4.36cqw));
+  line-height: 1.25;
+}
+
+.days {
+  min-width: 0;
+  margin: calc(21px + 6 * var(--p) + 27 * var(--g)) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.daysLegend {
+  padding: 0;
+  font-size: calc(20px + 4 * var(--p) + 24 * var(--g));
+  line-height: 1.2;
+}
+
+.baubles {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: calc(15px + 1 * var(--p) + 16 * var(--g));
+}
+
+/* At least 44x44 to tap; narrower where five would not fit with the chosen
+   one at 1.16x clear of its neighbours (360 wide). */
+.bauble {
+  position: relative;
+  flex: none;
+  width: min(calc(54px + 12 * var(--p) + 66 * var(--g)), calc(100% / 5.45));
+  aspect-ratio: 208 / 270;
+  cursor: pointer;
+}
+
+/* The real radio, invisible, over its own bauble (no jump on focus in iOS). */
+.baubleInput {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.baubleArt {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 0;
+  transition: transform 0.25s ease-out;
+}
+
+.baubleGold,
+.baubleRed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+}
+
+.baubleRed {
+  opacity: 0;
+}
+
+.baubleNumber {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 57%;
+  transform: translateY(-50%);
+  font-size: calc(24px + 4 * var(--p) + 28 * var(--g));
+  line-height: 1;
+  text-align: center;
+  color: #1c1203;
+}
+
+/* The chosen day: red, 1.16x larger, growing from its cap. */
+.baubleInput:checked + .baubleArt {
+  transform: scale(1.16);
+}
+
+.baubleInput:checked + .baubleArt .baubleGold {
+  opacity: 0;
+}
+
+.baubleInput:checked + .baubleArt .baubleRed {
+  opacity: 1;
+}
+
+.baubleInput:checked + .baubleArt .baubleNumber {
+  color: #fff3dc;
+}
+
+/* Focus ring round the bauble's glass. */
+.baubleInput:focus-visible + .baubleArt::after {
+  content: "";
+  position: absolute;
+  left: -4px;
+  right: -4px;
+  bottom: -4px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  box-shadow: 0 0 0 3px #ffdf92;
+}
+
+.send {
+  display: block;
+  width: 100%;
+  height: calc(56px + 6 * var(--p) + 62 * var(--g));
+  margin-top: calc(29px + 2 * var(--p) + 31 * var(--g));
+  padding: 0 12px;
+  border: 0;
+  border-radius: 4px;
+  background: #fdefd2;
+  color: #8e1b2c;
+  font: inherit;
+  font-size: calc(21px + 4 * var(--p) + 25 * var(--g));
+  cursor: pointer;
+}
+
+.send:hover {
+  background: #fff6e4;
+}
+
+.send:focus-visible,
+.change:focus-visible {
+  outline: 3px solid #ffdf92;
+  outline-offset: 3px;
+}
+
+.note {
+  margin: calc(12px + 1 * var(--p) + 13 * var(--g)) 0 0;
+  font-size: calc(16px + 1 * var(--p) + 17 * var(--g));
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.sent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+/* Focused by script so it is read out; not a control. */
+.sent:focus {
+  outline: none;
+}
+
+.sentTitle {
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-weight: 400;
+  font-size: calc(40px + 12 * var(--p) + 52 * var(--g));
+  line-height: 1;
+}
+
+.sentText {
+  max-width: calc(250px + 112 * var(--p) + 362 * var(--g));
+  margin: calc(19px + 19 * var(--g)) 0 0;
+  font-size: calc(18px + 2.5 * var(--p) + 20.5 * var(--g));
+  line-height: calc(24px + 5 * var(--p) + 29 * var(--g));
+  text-wrap: balance;
+}
+
+.change {
+  height: calc(51px + 3 * var(--p) + 54 * var(--g));
+  margin-top: calc(28px + 1 * var(--p) + 29 * var(--g));
+  padding: 0 calc(30px - 1 * var(--p) + 29 * var(--g));
+  border: 2px solid #fdefd2;
+  border-radius: 4px;
+  background: transparent;
+  color: #fdefd2;
+  font: inherit;
+  font-size: calc(20px + 2 * var(--p) + 22 * var(--g));
+  cursor: pointer;
+}
+
+.change:hover {
+  background: rgba(253, 239, 210, 0.12);
+}
+
+.credit {
+  grid-column: 1 / -1;
+  margin-top: calc(35px + 10 * var(--p) + 45 * var(--g));
+  font-size: calc(16px + 16 * var(--g));
+  line-height: 1.3;
+  color: #4b6057;
+}
+
+.creditLink {
+  color: #8e1b2c;
+  text-underline-offset: 3px;
+}
+
+.creditLink:focus-visible {
+  outline: 3px solid #8e1b2c;
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+@container (min-width: 600px) {
+  .items {
+    grid-template-columns: repeat(3, minmax(0, var(--col)));
+  }
+}
+
+/* Desktop: headline and items on the left, the panel on the right. */
+@container (min-width: 1200px) {
+  .inner {
+    grid-template-columns: minmax(0, 1fr) calc(342px + 138 * var(--p) + 480 * var(--g));
+    justify-items: stretch;
+    text-align: left;
+  }
+
+  .items {
+    justify-content: start;
+    margin-inline: calc(-12 * var(--p) - 12 * var(--g));
+  }
+
+  .panel {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: start;
+    width: auto;
+    margin-top: calc(87px + 87 * var(--g));
+  }
+
+  .credit {
+    grid-row: 2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .baubleArt {
+    transition: none;
+  }
+}

@@ -310,8 +310,106 @@ export default function ScrollStory({ className, style, children }: ScrollStoryP
       };
       dots.forEach((d) => d.addEventListener("click", onDot));
 
+      /**
+       * The story's button links to a section after the story (#order): scroll
+       * there smoothly from any scene (a jump with reduced motion), then move
+       * focus to its heading. On phones the scene snap points have
+       * scroll-snap-stop: always, which could stop a smooth scroll at the next
+       * scene, so snapping is off until the scroll lands. A touch, wheel or
+       * key on the way gives the scroll back to the reader.
+       */
+      const links = Array.from(el.querySelectorAll<HTMLAnchorElement>('a[href^="#"]'));
+      let endFlight: ((arrived: boolean) => void) | undefined;
+      const onLink = (e: MouseEvent) => {
+        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+        const link = e.currentTarget as HTMLAnchorElement;
+        const dest = document.getElementById(decodeURIComponent(link.hash.slice(1)));
+        if (!dest) return;
+        e.preventDefault();
+        endFlight?.(false);
+
+        // Land where the reader's own swipe would: the snap point after the story.
+        const stop = dest.closest<HTMLElement>("[data-after-story]") ?? dest;
+        const top = Math.round(stop.getBoundingClientRect().top + window.scrollY);
+        const heading = dest.querySelector<HTMLElement>("h1, h2, h3") ?? dest;
+        const html = document.documentElement;
+        const interrupts = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
+        let frame = 0;
+        let last = window.scrollY;
+        let still = 0;
+
+        const finish = (arrived: boolean) => {
+          endFlight = undefined;
+          cancelAnimationFrame(frame);
+          window.removeEventListener("scrollend", onEnd);
+          interrupts.forEach((t) => window.removeEventListener(t, onInterrupt));
+          html.style.removeProperty("scroll-snap-type");
+          if (arrived) heading.focus({ preventScroll: true });
+        };
+        const arrivedNow = () => Math.abs(window.scrollY - top) < 2;
+        const onEnd = () => {
+          if (arrivedNow()) finish(true);
+        };
+        const onInterrupt = () => finish(false);
+        // Where scrollend is missing: done once the scroll has been still a while.
+        const poll = () => {
+          const y = window.scrollY;
+          still = y === last ? still + 1 : 0;
+          last = y;
+          if (arrivedNow() && still > 2) return finish(true);
+          if (still > 30) return finish(arrivedNow());
+          frame = requestAnimationFrame(poll);
+        };
+
+        endFlight = finish;
+        html.style.setProperty("scroll-snap-type", "none");
+        if (arrivedNow()) return finish(true);
+        window.addEventListener("scrollend", onEnd);
+        interrupts.forEach((t) => window.addEventListener(t, onInterrupt, { passive: true }));
+        window.scrollTo({ top, behavior: reduce ? "auto" : "smooth" });
+        frame = requestAnimationFrame(poll);
+      };
+      links.forEach((a) => a.addEventListener("click", onLink));
+
+      /**
+       * A URL with one of those hashes (#order: a shared link, a tap before
+       * hydration, an old tab) is left to the browser, which opens that section
+       * once. Then the hash goes, without a new history entry or a scroll, so a
+       * reload stays where the reader is instead of jumping back there.
+       *
+       * The existing history.state is kept, but without Next.js's own markers
+       * (__NA, _N): with them, Next.js's patched replaceState takes the call for
+       * its own and skips telling the router, which then writes its stored URL,
+       * hash included, back on its next update. Without them it copies its
+       * internal state back into the entry and updates the router's URL
+       * (docs: "Native History API" in linking-and-navigating).
+       */
+      const hashes = new Set(links.map((a) => a.hash).filter(Boolean));
+      const dropHash = () => {
+        if (!hashes.has(window.location.hash)) return;
+        const state: Record<string, unknown> = { ...window.history.state };
+        delete state.__NA;
+        delete state._N;
+        const { pathname, search } = window.location;
+        window.history.replaceState(state, "", pathname + search);
+      };
+      // The browser scrolls to the fragment while the page loads: wait for it.
+      let hashFrame = 0;
+      const onLoad = () => {
+        hashFrame = requestAnimationFrame(dropHash);
+      };
+      if (document.readyState === "complete") onLoad();
+      else window.addEventListener("load", onLoad, { once: true });
+      // A hash added later by the browser itself (it jumps first).
+      window.addEventListener("hashchange", dropHash);
+
       return () => {
         dots.forEach((d) => d.removeEventListener("click", onDot));
+        links.forEach((a) => a.removeEventListener("click", onLink));
+        window.removeEventListener("load", onLoad);
+        window.removeEventListener("hashchange", dropHash);
+        cancelAnimationFrame(hashFrame);
+        endFlight?.(false);
         mm.revert();
       };
     },
